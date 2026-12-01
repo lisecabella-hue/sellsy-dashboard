@@ -372,6 +372,13 @@ export default async function handler(req, res) {
       const n = (companyName || '').toLowerCase();
       return n.includes('atida') || n.includes('dhygietal') || n.includes('divabox') || n.includes('divaboc');
     }
+    // Monoprix : le nom (MONOPRIX / MPX) force la catégorie, même si le tag Sellsy est absent
+    // (les entités Monoprix/MPX ne sont pas toujours taguées → elles tombaient à tort dans "Autre").
+    // On exclut les pharmacies situées dans un Monoprix pour ne pas les déclasser.
+    function isMonoprixOverride(companyName) {
+      const n = (companyName || '').toLowerCase();
+      return (n.includes('monoprix') || n.includes('mpx ') || n.startsWith('mpx')) && !n.includes('pharmacie');
+    }
     function classifyClient(inv) {
       // 1. B2C via tarif — priorité absolue
       if (inv.rate_category_id === B2C_CATEGORY_ID) return 'B2C';
@@ -385,6 +392,8 @@ export default async function handler(req, res) {
       if (isPharmacieOverride(inv.company_name)) return 'Pharmacie';
       // 1.8 E-retailer : reclassement forcé, avant même le tag Sellsy
       if (isEretailerOverride(inv.company_name)) return 'Eretailer';
+      // 1.9 Monoprix : reclassement forcé par le nom, avant même le tag Sellsy
+      if (isMonoprixOverride(inv.company_name)) return 'Monoprix';
       // 2. Type client Sellsy en priorité (sauf Autre)
       if (companyId && companyTypeMap[companyId] && companyTypeMap[companyId] !== 'Autre') {
         return companyTypeMap[companyId];
